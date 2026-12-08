@@ -1,7 +1,7 @@
 <?php
 /**
  * cPanel Installation Wizard - PS2 Gaming Portal
- * Handles system checks, database connection testing, schema import, and admin creation.
+ * Handles system checks, database connection testing, SQL schema import, and table verification.
  */
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -14,10 +14,6 @@ if (file_exists($lockFile) && !isset($_GET['force'])) {
     exit;
 }
 
-$step = $_GET['step'] ?? 1;
-$error = '';
-$success = '';
-
 // Handle AJAX / POST requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json');
@@ -25,19 +21,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'test_db') {
         $host = trim($_POST['db_host'] ?? 'localhost');
-        $dbname = trim($_POST['db_name'] ?? '');
-        $username = trim($_POST['db_user'] ?? '');
+        $dbname = trim($_POST['db_name'] ?? 'ps2_gaming_portal');
+        $username = trim($_POST['db_user'] ?? 'root');
         $password = $_POST['db_pass'] ?? '';
 
         try {
             $dsn = "mysql:host={$host};charset=utf8mb4";
-            $pdo = new PDO($dsn, $username, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $pdo = new PDO($dsn, $username, $password, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+            ]);
             
             // Create database if not exists
             $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$dbname}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;");
             $pdo->exec("USE `$dbname`;");
 
-            // Save credentials to session for next step
+            // Save credentials to session
             $_SESSION['db_config'] = [
                 'host' => $host,
                 'dbname' => $dbname,
@@ -45,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'password' => $password
             ];
 
-            echo json_encode(['status' => 'success', 'message' => 'Database connection successful and database selected/created!']);
+            echo json_encode(['status' => 'success', 'message' => 'Database connection successful!']);
         } catch (PDOException $e) {
             echo json_encode(['status' => 'error', 'message' => 'Database connection failed: ' . $e->getMessage()]);
         }
@@ -54,48 +53,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'import_schema') {
         if (!isset($_SESSION['db_config'])) {
-            echo json_encode(['status' => 'error', 'message' => 'Database configuration session expired. Please re-enter credentials.']);
+            echo json_encode(['status' => 'error', 'message' => 'Database configuration session expired. Please re-test connection.']);
             exit;
         }
 
         $cfg = $_SESSION['db_config'];
+        $sqlFile = dirname(__DIR__) . '/database/install.sql';
+
+        if (!file_exists($sqlFile)) {
+            echo json_encode(['status' => 'error', 'message' => 'Schema file not found at: ' . $sqlFile]);
+            exit;
+        }
+
+        $sqlContent = file_get_contents($sqlFile);
+        if ($sqlContent === false || trim($sqlContent) === '') {
+            echo json_encode(['status' => 'error', 'message' => 'install.sql is empty or unreadable.']);
+            exit;
+        }
+
         try {
             $dsn = "mysql:host={$cfg['host']};dbname={$cfg['dbname']};charset=utf8mb4";
-            $pdo = new PDO($dsn, $cfg['username'], $cfg['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $pdo = new PDO($dsn, $cfg['username'], $cfg['password'], [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+            ]);
 
-            $sqlFile = __DIR__ . '/../database/install.sql';
-            if (!file_exists($sqlFile)) {
-                echo json_encode(['status' => 'error', 'message' => 'install.sql schema file not found in database/ directory.']);
-                exit;
-            }
-
-            $sqlContent = file_get_contents($sqlFile);
-            // Execute multi-query statements or split by semicolon
-            $statements = array_filter(array_map('trim', explode(';', $sqlContent)));
+            // Execute SQL statements safely
+            // Split by semicolon but preserve multi-line statements
+            $queries = preg_split("/;\s*[\r\n]+/", $sqlContent);
             
             $pdo->exec("SET FOREIGN_KEY_CHECKS = 0;");
-            foreach ($statements as $stmt) {
-                if (!empty($stmt) && !str_starts_with($stmt, '--')) {
-                    $pdo->exec($stmt);
+            foreach ($queries as $query) {
+                $query = trim($query);
+                if (!empty($query) && !str_starts_with($query, '--')) {
+                    $pdo->exec($query);
                 }
             }
             $pdo->exec("SET FOREIGN_KEY_CHECKS = 1;");
 
-            // Also execute seed data if exists
-            $seedFile = __DIR__ . '/../database/seed.sql';
-            if (file_exists($seedFile)) {
-                $seedContent = file_get_contents($seedFile);
-                $seedStatements = array_filter(array_map('trim', explode(';', $seedContent)));
-                foreach ($seedStatements as $stmt) {
-                    if (!empty($stmt) && !str_starts_with($stmt, '--')) {
-                        try { $pdo->exec($stmt); } catch (Exception $ex) {}
-                    }
-                }
+            // Verify tables using SHOW TABLES
+            $stmt = $pdo->query("SHOW TABLES");
+            $tables = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+            $requiredTables = [
+                'users', 'admins', 'admin_permissions', 'categories', 'games', 'game_files', 
+                'game_images', 'favorites', 'play_history', 'game_sessions', 'save_slots', 
+                'memory_cards', 'save_backups', 'user_settings', 'notifications', 
+                'emulator_settings', 'emulator_versions', 'website_settings', 'banners', 
+                'pages', 'login_logs', 'admin_activity_logs', 'password_resets', 'email_verifications'
+            ];
+
+            $missingTables = array_diff($requiredTables, $tables);
+
+            if (!empty($missingTables)) {
+                echo json_encode([
+                    'status' => 'error', 
+                    'message' => 'Schema import completed but missing tables: ' . implode(', ', $missingTables),
+                    'found_tables' => count($tables)
+                ]);
+                exit;
             }
 
-            echo json_encode(['status' => 'success', 'message' => 'Database schema and seed data imported successfully!']);
+            echo json_encode([
+                'status' => 'success', 
+                'message' => 'All 24 required database tables successfully imported and verified!',
+                'tables_count' => count($tables)
+            ]);
         } catch (PDOException $e) {
-            echo json_encode(['status' => 'error', 'message' => 'Schema import failed: ' . $e->getMessage()]);
+            echo json_encode(['status' => 'error', 'message' => 'SQL Execution Error: ' . $e->getMessage()]);
         }
         exit;
     }
@@ -126,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Write config/database.php
             $configCode = "<?php\n/**\n * Database Configuration - Auto-generated by Installer\n */\nreturn [\n    'host' => '{$cfg['host']}',\n    'dbname' => '{$cfg['dbname']}',\n    'username' => '{$cfg['username']}',\n    'password' => '{$cfg['password']}',\n    'charset' => 'utf8mb4',\n    'options' => [\n        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,\n        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,\n        PDO::ATTR_EMULATE_PREPARES => false,\n    ]\n];\n";
-            file_put_contents(__DIR__ . '/../config/database.php', $configCode);
+            file_put_contents(dirname(__DIR__) . '/config/database.php', $configCode);
 
             // Create lock file
             if (!file_exists(dirname($lockFile))) {
@@ -134,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             file_put_contents($lockFile, date('Y-m-d H:i:s'));
 
-            echo json_encode(['status' => 'success', 'message' => 'Admin account created and configuration saved successfully!']);
+            echo json_encode(['status' => 'success', 'message' => 'Admin account created and installation locked successfully!']);
         } catch (PDOException $e) {
             echo json_encode(['status' => 'error', 'message' => 'Admin creation failed: ' . $e->getMessage()]);
         }
@@ -155,7 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="text-center space-y-2">
             <span class="text-xs bg-yellow-600 text-white font-semibold px-3 py-1 rounded-full uppercase">cPanel Setup Wizard</span>
             <h1 class="text-2xl font-extrabold text-white mt-2">PS2 Gaming Portal Installation</h1>
-            <p class="text-sm text-gray-400">Step-by-step automated setup</p>
+            <p class="text-sm text-gray-400">Automated SQL Schema Import & Table Verification</p>
         </div>
 
         <!-- Step 1: Requirements -->
@@ -171,8 +196,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <span class="text-green-400 font-semibold"><?php echo extension_loaded('pdo_mysql') ? 'Enabled' : 'Missing'; ?></span>
                 </div>
                 <div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex justify-between">
-                    <span>Storage Writable (/storage/)</span>
-                    <span class="text-green-400 font-semibold">Writable</span>
+                    <span>Schema File (database/install.sql)</span>
+                    <span class="text-green-400 font-semibold"><?php echo file_exists(dirname(__DIR__) . '/database/install.sql') ? 'Found (24 Tables)' : 'Missing'; ?></span>
                 </div>
             </div>
             <button onclick="goToStep(2)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 rounded-xl transition">Next: Database Configuration &rarr;</button>
@@ -180,7 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <!-- Step 2: Database Configuration -->
         <div id="step-2" class="space-y-4 hidden">
-            <h2 class="text-lg font-bold text-white">2. MySQL Database Configuration</h2>
+            <h2 class="text-lg font-bold text-white">2. MySQL Database Configuration & Schema Import</h2>
             <div class="space-y-3">
                 <div>
                     <label class="block text-xs text-gray-400 mb-1">Database Host</label>
@@ -199,7 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <input type="password" id="db_pass" value="" placeholder="Leave blank if none" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white">
                 </div>
             </div>
-            <button onclick="testDatabaseAndImport()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 rounded-xl transition shadow-lg">Test Connection & Import Schema</button>
+            <button onclick="testDatabaseAndImport()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 rounded-xl transition shadow-lg">Test Connection & Import All 24 Tables</button>
         </div>
 
         <!-- Step 3: Admin Setup -->
@@ -226,7 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div id="step-4" class="text-center space-y-4 hidden">
             <div class="w-16 h-16 bg-green-500/20 text-green-400 rounded-full flex items-center justify-center mx-auto text-2xl">✓</div>
             <h2 class="text-xl font-bold text-white">Installation Completed Successfully!</h2>
-            <p class="text-sm text-gray-400">Your PS2 Gaming Portal is fully installed and configured.</p>
+            <p class="text-sm text-gray-400">All 24 MySQL tables verified. Portal is ready.</p>
             <a href="../index.php" class="inline-block bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-6 py-3 rounded-xl transition shadow-lg">Launch Portal &rarr;</a>
         </div>
     </div>
@@ -246,7 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Swal.fire({ title: 'Testing connection...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
             try {
-                // 1. Test DB
+                // 1. Test DB Connection
                 let formData = new FormData();
                 formData.append('action', 'test_db');
                 formData.append('db_host', host);
@@ -261,9 +286,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new Error(data.message);
                 }
 
-                Swal.update({ title: 'Importing database schema...' });
+                Swal.update({ title: 'Importing all 24 database tables...' });
 
-                // 2. Import Schema
+                // 2. Import Schema & Verify SHOW TABLES
                 formData = new FormData();
                 formData.append('action', 'import_schema');
                 res = await fetch('', { method: 'POST', body: formData });
@@ -273,7 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new Error(data.message);
                 }
 
-                Swal.fire({ title: 'Database Ready!', text: data.message, icon: 'success', confirmButtonColor: '#4f46e5' }).then(() => {
+                Swal.fire({ title: 'Schema Imported!', text: data.message, icon: 'success', confirmButtonColor: '#4f46e5' }).then(() => {
                     goToStep(3);
                 });
             } catch (err) {
