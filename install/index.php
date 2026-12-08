@@ -34,7 +34,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             // Create database if not exists
             $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$dbname}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;");
-            $pdo->exec("USE `$dbname`;");
+            
+            // Reconnect specifying dbname
+            $dsnDb = "mysql:host={$host};dbname={$dbname};charset=utf8mb4";
+            $pdoDb = new PDO($dsnDb, $username, $password, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+            ]);
 
             // Save credentials to session
             $_SESSION['db_config'] = [
@@ -78,15 +84,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
             ]);
 
-            // Execute SQL statements safely
-            // Split by semicolon but preserve multi-line statements
-            $queries = preg_split("/;\s*[\r\n]+/", $sqlContent);
-            
+            // Split SQL content into statements securely
+            $queries = array_filter(array_map('trim', explode(';', $sqlContent)));
+            $sqlErrors = [];
+
             $pdo->exec("SET FOREIGN_KEY_CHECKS = 0;");
             foreach ($queries as $query) {
-                $query = trim($query);
-                if (!empty($query) && !str_starts_with($query, '--')) {
+                // Ignore comments and empty lines
+                if (empty($query) || str_starts_with($query, '--') || str_starts_with($query, '#')) {
+                    continue;
+                }
+                try {
                     $pdo->exec($query);
+                } catch (PDOException $ex) {
+                    $sqlErrors[] = $ex->getMessage() . " [Query: " . substr($query, 0, 60) . "]";
                 }
             }
             $pdo->exec("SET FOREIGN_KEY_CHECKS = 1;");
@@ -108,8 +119,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($missingTables)) {
                 echo json_encode([
                     'status' => 'error', 
-                    'message' => 'Schema import completed but missing tables: ' . implode(', ', $missingTables),
-                    'found_tables' => count($tables)
+                    'message' => 'Missing tables after import: ' . implode(', ', $missingTables),
+                    'sql_errors' => $sqlErrors,
+                    'found_tables' => $tables
                 ]);
                 exit;
             }
@@ -295,7 +307,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 data = await res.json();
 
                 if (data.status !== 'success') {
-                    throw new Error(data.message);
+                    let errDetail = data.message;
+                    if (data.sql_errors && data.sql_errors.length > 0) {
+                        errDetail += "\n\nDetails:\n" + data.sql_errors.slice(0, 3).join("\n");
+                    }
+                    throw new Error(errDetail);
                 }
 
                 Swal.fire({ title: 'Schema Imported!', text: data.message, icon: 'success', confirmButtonColor: '#4f46e5' }).then(() => {
