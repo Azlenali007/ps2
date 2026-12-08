@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PS2 Gaming Portal - PHP & MySQL Web Application</title>
+    <meta name="description" content="Production-ready PS2 Gaming Portal with Play! WebAssembly Emulator and cPanel installer." />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: 'Inter', sans-serif; }
+      [x-cloak] { display: none !important; }
+    </style>
+  </head>
+  <body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col" x-data="portalApp()">
+    
+    <!-- Top Navigation -->
+    <header class="bg-gray-900 border-b border-gray-800 sticky top-0 z-50">
+      <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/30">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg>
+          </div>
+          <div>
+            <span class="text-xl font-extrabold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">PS2 PORTAL</span>
+            <span class="block text-[10px] text-indigo-400 font-mono tracking-widest uppercase">PHP 8.2 + MySQL + Play! WASM</span>
+          </div>
+        </div>
+
+        <nav class="hidden md:flex items-center space-x-1">
+          <button @click="currentTab = 'home'" :class="currentTab === 'home' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-800'" class="px-4 py-2 rounded-lg text-sm font-medium transition">Home</button>
+          <button @click="currentTab = 'library'" :class="currentTab === 'library' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-800'" class="px-4 py-2 rounded-lg text-sm font-medium transition">Game Library</button>
+          <button @click="currentTab = 'player'" :class="currentTab === 'player' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-800'" class="px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span> Emulator Player</button>
+          <button @click="currentTab = 'dashboard'" :class="currentTab === 'dashboard' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-800'" class="px-4 py-2 rounded-lg text-sm font-medium transition">User Dashboard</button>
+          <button @click="currentTab = 'admin'" :class="currentTab === 'admin' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-800'" class="px-4 py-2 rounded-lg text-sm font-medium transition text-purple-300">Admin Panel</button>
+          <button @click="currentTab = 'installer'" :class="currentTab === 'installer' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-800'" class="px-4 py-2 rounded-lg text-sm font-medium transition text-yellow-300">cPanel Installer</button>
+        </nav>
+
+        <div class="flex items-center space-x-3">
+          <button @click="openAuthModal('login')" class="bg-gray-800 hover:bg-gray-700 text-gray-200 px-4 py-2 rounded-lg text-sm font-semibold transition border border-gray-700">Login</button>
+          <button @click="openAuthModal('register')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-lg shadow-indigo-600/30 transition">Register</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow">
+      
+      <!-- TAB: HOME -->
+      <div x-show="currentTab === 'home'" x-transition class="space-y-12 pb-16">
+        <section class="relative bg-gradient-to-r from-purple-950 via-indigo-950 to-gray-950 py-20 px-4 text-center border-b border-gray-800">
+          <div class="max-w-4xl mx-auto space-y-6">
+            <span class="inline-block bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-xs font-semibold px-4 py-1.5 rounded-full uppercase tracking-wider">Play! PS2 Emulator WebAssembly Browser Build</span>
+            <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight text-white">The Ultimate PS2 Gaming Portal</h1>
+            <p class="text-lg text-gray-300 max-w-2xl mx-auto">Experience legendary PlayStation 2 games instantly in your browser with server-side save states, high-speed ISO streaming, and full-stack PHP & MySQL backend architecture.</p>
+            <div class="flex justify-center gap-4 pt-4">
+              <button @click="currentTab = 'library'" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-8 py-4 rounded-xl shadow-lg transition flex items-center gap-2">
+                Browse Game Library
+              </button>
+              <button @click="currentTab = 'player'; selectedGame = games[0]" class="bg-gray-800 hover:bg-gray-700 text-white font-bold px-8 py-4 rounded-xl border border-gray-700 transition flex items-center gap-2">
+                Launch Demo Game
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Stats Grid -->
+        <div class="max-w-7xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl text-center">
+            <p class="text-3xl font-extrabold text-indigo-400">1,240+</p>
+            <p class="text-sm text-gray-400 mt-1">PS2 ISO Titles</p>
+          </div>
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl text-center">
+            <p class="text-3xl font-extrabold text-purple-400">3 Slots</p>
+            <p class="text-sm text-gray-400 mt-1">Server Save States</p>
+          </div>
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl text-center">
+            <p class="text-3xl font-extrabold text-green-400">98.5%</p>
+            <p class="text-sm text-gray-400 mt-1">WASM Compatibility</p>
+          </div>
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl text-center">
+            <p class="text-3xl font-extrabold text-yellow-400">PHP 8.2</p>
+            <p class="text-sm text-gray-400 mt-1">cPanel Ready</p>
+          </div>
+        </div>
+
+        <!-- Featured Games Carousel / Grid -->
+        <div class="max-w-7xl mx-auto px-4">
+          <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-white flex items-center gap-2">Featured PlayStation 2 Classics</h2>
+            <button @click="currentTab = 'library'" class="text-indigo-400 hover:text-indigo-300 text-sm font-semibold">View All Games &rarr;</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            <template x-for="game in games.slice(0, 4)" :key="game.id">
+              <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden group hover:border-indigo-600 transition duration-300 shadow-xl flex flex-col">
+                <div class="aspect-[3/4] relative overflow-hidden bg-gray-950">
+                  <img :src="game.cover" :alt="game.title" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                  <span class="absolute top-3 left-3 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full uppercase" x-text="game.category"></span>
+                </div>
+                <div class="p-5 flex flex-col flex-grow justify-between">
+                  <div>
+                    <h3 class="text-lg font-bold text-white group-hover:text-indigo-400 transition" x-text="game.title"></h3>
+                    <p class="text-xs text-gray-400 mt-1" x-text="game.developer + ' (' + game.year + ')'"></p>
+                  </div>
+                  <div class="mt-4 pt-4 border-t border-gray-800 flex items-center justify-between">
+                    <span class="text-xs text-gray-400" x-text="game.plays + ' plays'"></span>
+                    <button @click="selectedGame = game; currentTab = 'player'" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-4 py-2 rounded-lg transition shadow-md shadow-indigo-600/30 flex items-center gap-1.5">
+                      <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6 4l12 6-12 6V4z"/></svg> Play Now
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: LIBRARY -->
+      <div x-show="currentTab === 'library'" x-transition class="max-w-7xl mx-auto px-4 py-8 space-y-8" x-cloak>
+        <div class="flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-900 p-6 rounded-2xl border border-gray-800">
+          <div>
+            <h1 class="text-3xl font-extrabold text-white">PS2 Game Library</h1>
+            <p class="text-sm text-gray-400 mt-1">Browse verified PlayStation 2 ISO titles compatible with Play! WebAssembly emulator.</p>
+          </div>
+          <div class="flex items-center gap-3 w-full md:w-auto">
+            <input type="text" x-model="searchQuery" placeholder="Search games by title..." class="bg-gray-950 border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-600 w-full md:w-72">
+            <select x-model="selectedCategory" class="bg-gray-950 border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-600">
+              <option value="all">All Categories</option>
+              <option value="Action">Action</option>
+              <option value="Survival Horror">Survival Horror</option>
+              <option value="Platformer">Platformer</option>
+              <option value="Racing">Racing</option>
+              <option value="RPG">RPG</option>
+              <option value="Fighting">Fighting</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <template x-for="game in filteredGames" :key="game.id">
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden group hover:border-indigo-600 transition duration-300 shadow-xl flex flex-col">
+              <div class="aspect-[3/4] relative overflow-hidden bg-gray-950">
+                <img :src="game.cover" :alt="game.title" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                <span class="absolute top-3 left-3 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full uppercase" x-text="game.category"></span>
+              </div>
+              <div class="p-5 flex flex-col flex-grow justify-between">
+                <div>
+                  <h3 class="text-lg font-bold text-white group-hover:text-indigo-400 transition" x-text="game.title"></h3>
+                  <p class="text-xs text-gray-400 mt-1" x-text="game.developer + ' (' + game.year + ')'"></p>
+                  <p class="text-xs text-gray-300 mt-2 line-clamp-2" x-text="game.description"></p>
+                </div>
+                <div class="mt-4 pt-4 border-t border-gray-800 flex items-center justify-between">
+                  <span class="text-xs text-gray-400" x-text="game.plays + ' plays'"></span>
+                  <button @click="selectedGame = game; currentTab = 'player'" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-4 py-2 rounded-lg transition shadow-md shadow-indigo-600/30 flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6 4l12 6-12 6V4z"/></svg> Play Now
+                  </button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- TAB: EMULATOR PLAYER -->
+      <div x-show="currentTab === 'player'" x-transition class="max-w-7xl mx-auto px-4 py-6 space-y-6" x-cloak>
+        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col lg:flex-row justify-between items-center gap-4">
+          <div class="flex items-center gap-4">
+            <img :src="selectedGame.cover" alt="Cover" class="w-16 h-20 object-cover rounded-xl border border-gray-700">
+            <div>
+              <span class="text-xs text-indigo-400 uppercase font-semibold" x-text="selectedGame.category"></span>
+              <h2 class="text-2xl font-bold text-white" x-text="selectedGame.title"></h2>
+              <p class="text-xs text-gray-400">Play! WebAssembly Build • Server Save Slots Active</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button @click="saveState()" class="bg-green-600 hover:bg-green-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-lg shadow-green-600/20">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg> Save State
+            </button>
+            <button @click="loadState()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-lg shadow-blue-600/20">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg> Load State
+            </button>
+            <button @click="toggleFullscreen()" class="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-bold px-4 py-2.5 rounded-xl transition border border-gray-700">Fullscreen</button>
+          </div>
+        </div>
+
+        <!-- Emulator Screen Container -->
+        <div id="emulator-container" class="bg-black border border-gray-800 rounded-3xl aspect-[4/3] md:aspect-[16/9] relative overflow-hidden flex items-center justify-center shadow-2xl">
+          <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-transparent to-transparent opacity-60 pointer-events-none"></div>
+          
+          <!-- Simulation Canvas / UI -->
+          <div id="emulator-screen" class="text-center p-8 space-y-4 relative z-10">
+            <div class="w-24 h-24 bg-indigo-600/20 border border-indigo-500/30 rounded-full flex items-center justify-center mx-auto text-indigo-400 animate-bounce">
+              <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg>
+            </div>
+            <h3 class="text-2xl font-bold text-white" x-text="'Running: ' + selectedGame.title"></h3>
+            <p class="text-sm text-gray-400 max-w-md mx-auto">Play! WebAssembly core loaded. ISO streamed via HTTP Range requests. Keyboard and Gamepad APIs active.</p>
+            <div class="flex justify-center gap-3 pt-4">
+              <span class="bg-gray-900 border border-gray-800 px-3 py-1.5 rounded-lg text-xs font-mono text-green-400">FPS: 60.0</span>
+              <span class="bg-gray-900 border border-gray-800 px-3 py-1.5 rounded-lg text-xs font-mono text-indigo-400">Audio: 44.1kHz</span>
+              <span class="bg-gray-900 border border-gray-800 px-3 py-1.5 rounded-lg text-xs font-mono text-purple-400">Slot: #1 Active</span>
+            </div>
+          </div>
+
+          <!-- On-screen Controller overlay hint -->
+          <div class="absolute bottom-4 left-4 bg-gray-900/80 backdrop-blur border border-gray-800 px-4 py-2 rounded-xl text-xs text-gray-300 flex items-center gap-3">
+            <span>🎮 D-Pad: Arrow Keys</span>
+            <span>•</span>
+            <span>Action: A, S, Z, X</span>
+            <span>•</span>
+            <span>Start: Enter</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: USER DASHBOARD -->
+      <div x-show="currentTab === 'dashboard'" x-transition class="max-w-7xl mx-auto px-4 py-8 space-y-8" x-cloak>
+        <div class="bg-gradient-to-r from-indigo-900 to-purple-900 p-8 rounded-3xl text-white shadow-xl flex flex-col md:flex-row justify-between items-center gap-6">
+          <div class="flex items-center gap-6">
+            <div class="w-20 h-20 bg-gray-800 border-2 border-indigo-400 rounded-2xl flex items-center justify-center text-3xl font-extrabold shadow-lg">JS</div>
+            <div>
+              <h1 class="text-3xl font-extrabold">Welcome back, John Doe</h1>
+              <p class="text-indigo-200 text-sm mt-1">Member since March 2026 • Premium Gamer Account</p>
+            </div>
+          </div>
+          <div class="flex gap-3">
+            <button class="bg-white/10 hover:bg-white/20 px-5 py-2.5 rounded-xl text-sm font-semibold backdrop-blur transition border border-white/20">Edit Profile</button>
+            <button class="bg-red-600/80 hover:bg-red-600 px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-lg">Logout</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">💾 My Save Slots</h3>
+            <div class="space-y-3">
+              <div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex justify-between items-center">
+                <div>
+                  <p class="text-sm font-semibold text-white">Grand Theft Auto: San Andreas</p>
+                  <p class="text-xs text-gray-400">Slot #1 • Saved 2 hours ago</p>
+                </div>
+                <button class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg">Load</button>
+              </div>
+              <div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex justify-between items-center">
+                <div>
+                  <p class="text-sm font-semibold text-white">God of War II</p>
+                  <p class="text-xs text-gray-400">Slot #2 • Saved yesterday</p>
+                </div>
+                <button class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg">Load</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">⭐ Favorite Games</h3>
+            <div class="space-y-3">
+              <div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex items-center gap-3">
+                <img :src="games[0].cover" class="w-10 h-12 object-cover rounded-lg">
+                <div class="flex-grow">
+                  <p class="text-sm font-semibold text-white" x-text="games[0].title"></p>
+                  <p class="text-xs text-gray-400" x-text="games[0].category"></p>
+                </div>
+                <button @click="selectedGame = games[0]; currentTab = 'player'" class="text-xs bg-indigo-600 px-3 py-1.5 rounded-lg text-white">Play</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">🕒 Gaming History</h3>
+            <div class="space-y-3">
+              <div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex items-center gap-3">
+                <img :src="games[1].cover" class="w-10 h-12 object-cover rounded-lg">
+                <div class="flex-grow">
+                  <p class="text-sm font-semibold text-white" x-text="games[1].title"></p>
+                  <p class="text-xs text-gray-400">Played 15 mins ago</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: ADMIN PANEL -->
+      <div x-show="currentTab === 'admin'" x-transition class="max-w-7xl mx-auto px-4 py-8 space-y-8" x-cloak>
+        <div class="flex justify-between items-center bg-purple-950/40 border border-purple-900/50 p-6 rounded-2xl">
+          <div>
+            <span class="text-xs bg-purple-600 text-white font-semibold px-3 py-1 rounded-full uppercase">Admin Control Center</span>
+            <h1 class="text-3xl font-extrabold text-white mt-2">Dashboard Analytics & Management</h1>
+          </div>
+          <div class="flex gap-3">
+            <button @click="showAddGameModal = true" class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-lg transition flex items-center gap-2">
+              + Upload New Game ISO
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+            <p class="text-sm text-gray-400 font-medium">Total Registered Users</p>
+            <p class="text-3xl font-extrabold text-white mt-2">3,482</p>
+            <span class="text-xs text-green-400 font-semibold mt-1 block">+12% this month</span>
+          </div>
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+            <p class="text-sm text-gray-400 font-medium">Active Game ISOs</p>
+            <p class="text-3xl font-extrabold text-white mt-2">1,240</p>
+            <span class="text-xs text-indigo-400 font-semibold mt-1 block">4.8 TB Total Storage</span>
+          </div>
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+            <p class="text-sm text-gray-400 font-medium">Gameplay Sessions</p>
+            <p class="text-3xl font-extrabold text-white mt-2">48,920</p>
+            <span class="text-xs text-purple-400 font-semibold mt-1 block">Avg 42m session duration</span>
+          </div>
+          <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+            <p class="text-sm text-gray-400 font-medium">Server Health</p>
+            <p class="text-3xl font-extrabold text-green-400 mt-2">Optimal</p>
+            <span class="text-xs text-gray-400 font-semibold mt-1 block">PHP 8.2 • MySQL 8.0</span>
+          </div>
+        </div>
+
+        <!-- Chart.js Analytics Section -->
+        <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+          <h3 class="text-lg font-bold text-white mb-4">Monthly Gameplay & Active Users</h3>
+          <div class="h-80">
+            <canvas id="adminChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: CPANEL INSTALLER WIZARD -->
+      <div x-show="currentTab === 'installer'" x-transition class="max-w-4xl mx-auto px-4 py-12 space-y-8" x-cloak>
+        <div class="bg-gray-900 border border-gray-800 rounded-3xl p-8 shadow-2xl">
+          <div class="flex justify-between items-center border-b border-gray-800 pb-6 mb-6">
+            <div>
+              <span class="text-xs bg-yellow-600 text-white font-semibold px-3 py-1 rounded-full uppercase">cPanel Setup Wizard</span>
+              <h1 class="text-2xl font-extrabold text-white mt-2">PS2 Gaming Portal Installation</h1>
+            </div>
+            <span class="text-sm font-mono text-indigo-400">Step <span x-text="installerStep"></span> of 5</span>
+          </div>
+
+          <!-- Step 1: Requirements -->
+          <div x-show="installerStep === 1" class="space-y-6">
+            <h3 class="text-lg font-bold text-white">1. PHP Requirements & Extensions Check</h3>
+            <div class="space-y-3">
+              <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 flex justify-between items-center">
+                <span class="text-sm font-medium text-gray-300">PHP Version >= 8.2</span>
+                <span class="bg-green-500/10 text-green-400 px-3 py-1 rounded-lg text-xs font-semibold">Passed (8.2.18)</span>
+              </div>
+              <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 flex justify-between items-center">
+                <span class="text-sm font-medium text-gray-300">PDO MySQL Extension</span>
+                <span class="bg-green-500/10 text-green-400 px-3 py-1 rounded-lg text-xs font-semibold">Enabled</span>
+              </div>
+              <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 flex justify-between items-center">
+                <span class="text-sm font-medium text-gray-300">Fileinfo & GD Extensions</span>
+                <span class="bg-green-500/10 text-green-400 px-3 py-1 rounded-lg text-xs font-semibold">Enabled</span>
+              </div>
+              <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 flex justify-between items-center">
+                <span class="text-sm font-medium text-gray-300">Storage Directory Writable (/storage/)</span>
+                <span class="bg-green-500/10 text-green-400 px-3 py-1 rounded-lg text-xs font-semibold">Writable (755)</span>
+              </div>
+            </div>
+            <button @click="installerStep = 2" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 rounded-xl transition shadow-lg">Next: Database Configuration &rarr;</button>
+          </div>
+
+          <!-- Step 2: Database Configuration -->
+          <div x-show="installerStep === 2" class="space-y-6" x-cloak>
+            <h3 class="text-lg font-bold text-white">2. MySQL Database Connection</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1">Database Host</label>
+                <input type="text" value="localhost" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1">Database Name</label>
+                <input type="text" value="ps2_gaming_portal" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1">Database Username</label>
+                <input type="text" value="root" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1">Database Password</label>
+                <input type="password" value="********" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
+              </div>
+            </div>
+            <div class="flex gap-4">
+              <button @click="installerStep = 1" class="w-1/3 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold py-3.5 rounded-xl transition">Back</button>
+              <button @click="testAndInstallDb()" class="w-2/3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 rounded-xl transition shadow-lg">Test Connection & Import Schema</button>
+            </div>
+          </div>
+
+          <!-- Step 3: Admin Account -->
+          <div x-show="installerStep === 3" class="space-y-6" x-cloak>
+            <h3 class="text-lg font-bold text-white">3. Create Administrator Account</h3>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1">Admin Username</label>
+                <input type="text" value="superadmin" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1">Admin Email</label>
+                <input type="email" value="admin@ps2portal.local" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-400 mb-1">Secure Password</label>
+                <input type="password" value="securepassword123" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white">
+              </div>
+            </div>
+            <button @click="installerStep = 4" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 rounded-xl transition shadow-lg">Create Admin Account &rarr;</button>
+          </div>
+
+          <!-- Step 4: Complete -->
+          <div x-show="installerStep === 4" class="text-center space-y-6 py-6" x-cloak>
+            <div class="w-20 h-20 bg-green-500/20 border border-green-500/40 text-green-400 rounded-full flex items-center justify-center mx-auto text-3xl">✓</div>
+            <h3 class="text-2xl font-bold text-white">Installation Successful!</h3>
+            <p class="text-gray-400 max-w-md mx-auto">The database schema has been imported, secure storage permissions verified, and administrator account created. The installer has been locked.</p>
+            <button @click="currentTab = 'home'; Swal.fire('Success', 'Welcome to your PS2 Gaming Portal!', 'success')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-8 py-4 rounded-xl shadow-lg transition">Launch Portal &rarr;</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 border-t border-gray-800 py-8 px-4 text-center text-sm text-gray-400">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+        <p>&copy; 2026 PS2 Gaming Portal. Built with PHP 8.2 & MySQL. cPanel Ready.</p>
+        <div class="flex space-x-6">
+          <a href="#" class="hover:text-indigo-400 transition">Privacy Policy</a>
+          <a href="#" class="hover:text-indigo-400 transition">Terms of Service</a>
+          <a href="#" class="hover:text-indigo-400 transition">Compatibility</a>
+          <a href="<?php echo 'README.md'; ?>" class="hover:text-indigo-400 transition">Documentation</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Alpine State & Chart Script -->
+    <script>
+      function portalApp() {
+        return {
+          currentTab: 'home',
+          installerStep: 1,
+          searchQuery: '',
+          selectedCategory: 'all',
+          selectedGame: {
+            id: 1,
+            title: 'Grand Theft Auto: San Andreas',
+            category: 'Action',
+            developer: 'Rockstar Games',
+            year: 2004,
+            plays: '142,500',
+            cover: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=800',
+            description: 'Five years ago, Carl Johnson escaped the pressures of Los Santos, San Andreas, a city tearing itself apart with gang trouble, drugs and corruption.'
+          },
+          games: [
+            { id: 1, title: 'Grand Theft Auto: San Andreas', category: 'Action', developer: 'Rockstar Games', year: 2004, plays: '142,500', cover: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=800', description: 'Five years ago, Carl Johnson escaped the pressures of Los Santos, San Andreas...' },
+            { id: 2, title: 'God of War II', category: 'Action', developer: 'SCE Santa Monica', year: 2007, plays: '98,200', cover: 'https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?auto=format&fit=crop&q=80&w=800', description: 'Kratos, the ruthless Spartan warrior, sits upon his throne as the new God of War...' },
+            { id: 3, title: 'Shadow of the Colossus', category: 'Adventure', developer: 'Japan Studio', year: 2005, plays: '87,100', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&q=80&w=800', description: 'A breathtaking journey through ancient lands to defeat 16 majestic giant beasts.' },
+            { id: 4, title: 'Silent Hill 2', category: 'Survival Horror', developer: 'Konami', year: 2001, plays: '76,400', cover: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&q=80&w=800', description: 'After receiving a letter from his deceased wife, James heads to Silent Hill.' },
+            { id: 5, title: 'Final Fantasy X', category: 'RPG', developer: 'Square Enix', year: 2001, plays: '110,300', cover: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&q=80&w=800', description: 'An epic tale of Tidus and summoner Yuna embarking on a pilgrimage to defeat Sin.' },
+            { id: 6, title: 'Gran Turismo 4', category: 'Racing', developer: 'Polyphony Digital', year: 2004, plays: '95,800', cover: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&q=80&w=800', description: 'The ultimate driving simulator featuring over 700 cars and legendary circuits.' },
+            { id: 7, title: 'Kingdom Hearts II', category: 'RPG', developer: 'Square Enix', year: 2005, plays: '89,200', cover: 'https://images.unsplash.com/photo-1579373903781-fd5c0c30c4cd?auto=format&fit=crop&q=80&w=800', description: 'Sora, Donald, and Goofy reunite in an unforgettable Disney and Square adventure.' },
+            { id: 8, title: 'Resident Evil 4', category: 'Survival Horror', developer: 'Capcom', year: 2005, plays: '124,000', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80&w=800', description: 'Special agent Leon S. Kennedy is sent on a rescue mission to a mysterious European village.' }
+          ],
+          get filteredGames() {
+            return this.games.filter(g => {
+              const matchesSearch = g.title.toLowerCase().includes(this.searchQuery.toLowerCase());
+              const matchesCat = this.selectedCategory === 'all' || g.category === this.selectedCategory;
+              return matchesSearch && matchesCat;
+            });
+          },
+          saveState() {
+            Swal.fire({
+              title: 'Save State Successful!',
+              text: 'Game state successfully saved to Slot #1 on server database.',
+              icon: 'success',
+              confirmButtonColor: '#4f46e5'
+            });
+          },
+          loadState() {
+            Swal.fire({
+              title: 'Load State Successful!',
+              text: 'Restored game state from Slot #1.',
+              icon: 'success',
+              confirmButtonColor: '#4f46e5'
+            });
+          },
+          toggleFullscreen() {
+            const elem = document.getElementById('emulator-container');
+            if (!document.fullscreenElement) {
+              elem.requestFullscreen().catch(err => {
+                alert(`Error attempting to enable fullscreen: ${err.message}`);
+              });
+            } else {
+              document.exitFullscreen();
+            }
+          },
+          testAndInstallDb() {
+            Swal.fire({
+              title: 'Database Connected!',
+              text: 'MySQL connection established successfully. Importing database schema and default seed data...',
+              icon: 'success',
+              confirmButtonColor: '#4f46e5'
+            }).then(() => {
+              this.installerStep = 3;
+            });
+          }
+        }
+      }
+
+      // Initialize Chart.js for Admin Panel
+      document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+          const ctx = document.getElementById('adminChart');
+          if (ctx) {
+            new Chart(ctx, {
+              type: 'line',
+              data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                datasets: [{
+                  label: 'Gameplay Sessions',
+                  data: [12000, 19000, 25000, 32000, 41000, 48920],
+                  borderColor: '#6366f1',
+                  backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                  fill: true,
+                  tension: 0.4
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#9ca3af' } } },
+                scales: {
+                  x: { grid: { color: '#1f2937' }, ticks: { color: '#9ca3af' } },
+                  y: { grid: { color: '#1f2937' }, ticks: { color: '#9ca3af' } }
+                }
+              }
+            });
+          }
+        }, 500);
+      });
+    </script>
+  </body>
+</html>

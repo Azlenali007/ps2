@@ -1,0 +1,11 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /user/
+Disallow: /api/
+Disallow: /storage/
+Disallow: /install/
+Allow: /
+Allow: /games/
+Allow: /player/
+
+Sitemap: https://yourdomain.com/sitemap.php

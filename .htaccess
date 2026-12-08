@@ -1,0 +1,42 @@
+# PS2 Gaming Portal - Apache .htaccess Security & Routing Configuration
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Disable directory listing
+    Options -Indexes
+
+    # Protect sensitive config, database, and storage directories
+    RewriteRule ^(config|core|classes|database|cron|storage)/ - [F,L,NC]
+    RewriteRule ^\.env - [F,L,NC]
+    RewriteRule ^composer\.(json|lock) - [F,L,NC]
+
+    # Redirect to installation if not installed
+    # RewriteCond %{REQUEST_FILENAME} !-f
+    # RewriteCond %{REQUEST_FILENAME} !-d
+    # RewriteRule ^install/ index.php?route=install [L]
+
+    # Friendly URLs for Games
+    RewriteRule ^games/([a-zA-Z0-9_-]+)$ games/details.php?slug=$1 [L,QSA]
+    RewriteRule ^category/([a-zA-Z0-9_-]+)$ games/category.php?slug=$1 [L,QSA]
+
+    # Friendly URLs for User Profile
+    RewriteRule ^user/([a-zA-Z0-9_-]+)$ user/profile.php?username=$1 [L,QSA]
+</IfModule>
+
+# PHP Security Headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Increase upload limit for ISO games
+<IfModule mod_php.c>
+    php_value upload_max_filesize 4G
+    php_value post_max_size 4G
+    php_value max_execution_time 600
+    php_value memory_limit 512M
+</IfModule>
